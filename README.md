@@ -14,10 +14,9 @@ between OpenStack clouds.
 ## Description
 
 Parallel cloud migration is a way to
-modernize an OpenStack deployment. Instead of upgrading an OpenStack
-cluster in place, a second OpenStack cluster is deployed alongside,
-and tenant content is migrated from the original cluster to the new
-one. As hardware resources free up in the original cluster, they can
+modernize an OpenStack deployment. Parallel cloud migration does not upgrade the original cluster in place.
+It deploys a second OpenStack cluster next to the original cluster.
+It migrates tenant content from the original cluster to the new cluster. As hardware resources free up in the original cluster, they can
 be gradually added to the new cluster.
 
 OS Migrate provides a framework for exporting and importing resources
@@ -26,9 +25,8 @@ provide the basic functionality, but may not fit each use case out of
 the box. You can craft custom playbooks using the OS Migrate
 collection pieces (roles and modules) as building blocks.
 
-OS Migrate strictly uses the official OpenStack API and does not
-utilize direct database access or other methods to export or import
-data. The Ansible playbooks contained in OS Migrate are idempotent. If
+OS Migrate strictly uses the official OpenStack API.
+OS Migrate does not use direct database access or other methods to export or import data. The Ansible playbooks contained in OS Migrate are idempotent. If
 a command fails, you can retry with the same command.
 
 
@@ -126,7 +124,9 @@ The concepts and prerequisites are the same for other deployments.
 
 ## Workflow
 
-Below are the steps required to satisfy the above requirements and run a migration end-to-end in a test environment, migrating resources from one project to another.
+You need these steps to meet the requirements above.
+You need these steps to run an end-to-end migration in a test environment.
+The migration moves resources from one project to another.
 
 
 ### Create source environment and destination environment projects and users
@@ -260,20 +260,24 @@ As an open source project, OS Migrate welcomes contributions from the community 
 
 ## Support
 
-This collection is maintained by the Red Hat OpenStack Migration team.
+The Red Hat OpenStack Migration team maintains this collection.
 
 By ensuring correct connectivity, installation, user ACLs, and host setup, most migration issues can be avoided.
 
 ### Customer Support
 
-As Red Hat Ansible Certified Content, this collection is entitled to support through the Ansible Automation Platform (AAP) using the **Create issue** button on the top right corner of the [Automation Hub](https://console.redhat.com/ansible/automation-hub/).
+This collection is Red Hat Ansible Certified Content.
+That status entitles this collection to support through the Ansible Automation Platform (AAP).
+Use the **Create issue** button at the top right corner of the [Automation Hub](https://console.redhat.com/ansible/automation-hub/).
 
 ### Community Support
 
-If a support case cannot be opened with Red Hat and the collection has been obtained either from Galaxy or GitHub, community help is available through:
+Use the list below when both of these conditions are true.
+You cannot open a support case with Red Hat.
+Galaxy or GitHub is the source of your collection.
 
 - **GitHub Issues**: Open a bug report or feature request at [https://github.com/os-migrate/os-migrate/issues](https://github.com/os-migrate/os-migrate/issues)
-- **Ansible Forum**: Get community assistance at [https://forum.ansible.com/](https://forum.ansible.com/)
+- **Ansible Forum**: Request community help at [https://forum.ansible.com/](https://forum.ansible.com/)
 
 
 ## Release Notes and Roadmap
