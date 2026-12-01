@@ -21,11 +21,11 @@ class StackTemplate(osm_resource.Resource):
 
     info_from_sdk = [
         "stack_id",
-        "id",
         "name",
     ]
     params_from_sdk = []
 
     params_from_refs = []
     sdk_params_from_refs = []
+    pass
 
