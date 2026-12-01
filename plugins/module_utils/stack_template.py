@@ -5,10 +5,10 @@ __metaclass__ = type
 try:
     import openstack
     HAS_OPENSTACK = True
-    OPENSTACK_SDK_STACK = openstack.orchestration.v1.stack_template.StackTemplate
+    OPENSTACK_SDK_STACK_TEMPLATE = openstack.orchestration.v1.stack_template.StackTemplate
 except ImportError:
     HAS_OPENSTACK = False
-    OPENSTACK_SDK_STACK = None
+    OPENSTACK_SDK_STACK_TEMPLATE = None
 
 from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
     const,
@@ -16,10 +16,9 @@ from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
 )
 
 class StackTemplate(osm_resource.Resource):
-    resource_type = const.RES_TYPE_STACK
-    sdk_class = OPENSTACK_SDK_STACK
+    resource_type = const.RES_TYPE_STACK_TEMPLATE
+    sdk_class = OPENSTACK_SDK_STACK_TEMPLATE
 
-    # NOTE: I need to understand how these work before proceeding with code design. 
     info_from_sdk = [
         "stack_id",
         "id",
