@@ -53,6 +53,7 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Migration Parameters Guide</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#what-are-migration-parameters">What are migration parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#workload-migration-parameters">Workload migration parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#allowed-address-pairs">Allowed address pairs</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="how-it-works-workload-migration.html">How it works: Workload migration</a></li>
@@ -179,7 +180,44 @@ not match the floating IP address of the source server. (In most
 cases, the floating IP ranges of src/dst clouds don’t overlap
 anyway.)</p>
 </li>
+<li><p><code class="docutils literal notranslate"><span class="pre">port_creation_mode</span></code> controls which service creates the ports of
+the destination server:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">nova</span></code> (default): Nova creates the ports, OS Migrate only
+passes it a network and a fixed IP address per port. This is the
+simplest path, but most port properties cannot be requested this
+way: the destination ports get freshly assigned MAC addresses,
+and a port can only have a single fixed IP address.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">neutron</span></code>: OS Migrate creates each port in Neutron first and
+hands the resulting port IDs to Nova. This preserves the port’s
+MAC address, <code class="docutils literal notranslate"><span class="pre">binding_vnic_type</span></code>, <code class="docutils literal notranslate"><span class="pre">binding_profile</span></code> and
+allowed address pairs.</p></li>
 </ul>
+</li>
+</ul>
+</section>
+<section id="allowed-address-pairs">
+<h2>Allowed address pairs<a class="headerlink" href="#allowed-address-pairs" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">allowed_address_pairs</span></code> of a server’s ports are exported into the
+<code class="docutils literal notranslate"><span class="pre">ports</span></code> section of the workload’s <code class="docutils literal notranslate"><span class="pre">params</span></code>, and recreated on the
+destination. They are typically used for VIPs managed by keepalived or
+VRRP, and for VMs routing traffic for addresses other than their own.</p>
+<p>Allowed address pairs can only be set when the port is created by
+Neutron, so a workload whose ports have allowed address pairs must be
+migrated with <code class="docutils literal notranslate"><span class="pre">port_creation_mode:</span> <span class="pre">neutron</span></code>. Migrating it with the
+default <code class="docutils literal notranslate"><span class="pre">nova</span></code> mode fails rather than silently dropping the pairs.</p>
+<p>A pair may pin an IP address to a specific MAC address. OS Migrate
+exports the MAC address as-is, which is correct as long as the MAC
+addresses it refers to are themselves preserved — which
+<code class="docutils literal notranslate"><span class="pre">port_creation_mode:</span> <span class="pre">neutron</span></code> does for the ports of the migrated
+server. If a pair refers to a MAC address which will not exist in the
+destination cloud, delete the <code class="docutils literal notranslate"><span class="pre">mac_address</span></code> key from that pair in the
+export file; Neutron then matches the pair on any MAC address.</p>
+<p>Note that OS Migrate does not reserve the addresses used in allowed
+address pairs. If a VIP address is not held by a port in the source
+cloud, nothing stops Neutron from allocating it to another server in
+the destination cloud. Create a port holding the address in the
+destination subnet if you need the address reserved.</p>
 </section>
 </section>
 
