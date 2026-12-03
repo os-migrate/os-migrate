@@ -25,6 +25,10 @@ class Stack(osm_resource.Resource):
 
     Wrap mode is out of scope. It needs discovery of existing servers, ports,
     and volumes, and a different template shape.
+
+    Heat does not return the template on a stack GET. ``from_sdk`` therefore
+    leaves ``params.template`` as ``None``. An export path must fetch the
+    template separately, for example with ``get_stack_template``.
     """
 
     resource_type = const.RES_TYPE_STACK
