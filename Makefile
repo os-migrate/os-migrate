@@ -226,6 +226,7 @@ vendor-clean:
 build: check-root clean-build install-deps
 	@echo "--- Building Ansible collection: $(COLLECTION_TARBALL) ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		pip install ansible-core && \
@@ -320,6 +321,7 @@ tests: test-ansible-lint test-ansible-sanity test-ansible-units
 test-ansible-lint: install-deps
 	@echo "--- Launching ansible-lint ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		ansible-lint $(ANSIBLE_LINT_VENDORED_EXCLUDES)'
@@ -328,6 +330,7 @@ test-ansible-lint: install-deps
 test-ansible-sanity: install-deps
 	@echo "--- Running Ansible sanity tests ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		ansible-test sanity --python $(PYTHON_VERSION) --requirements \
@@ -337,6 +340,7 @@ test-ansible-sanity: install-deps
 test-ansible-units: install-deps
 	@echo "--- Running Ansible unit tests ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		ansible-test units --python $(PYTHON_VERSION) --local'
