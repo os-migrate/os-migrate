@@ -5,6 +5,19 @@ __metaclass__ = type
 from ansible_collections.os_migrate.os_migrate.plugins.module_utils import const
 
 
+# TODO: cleanup exeception definitions in OOP fashion.
+class SDKException(Exception):
+    """The base exception class for all exceptions this library raises."""
+
+    def __init__(self, message=None):
+        message = self.__class__.__name__ if message is None else message
+        super(Exception, self).__init__(message)
+
+
+class NotFoundException(SDKException):
+    """Value not found or doesn't exist please try check and try again"""
+
+
 class CannotConverge(Exception):
     """State is incorrect and cannot be auto-converged.
     Operator intervention is required.

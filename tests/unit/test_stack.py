@@ -7,7 +7,7 @@ import unittest
 
 from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
     const,
-    heat_template,
+    stack_template,
     resource_map,
     stack,
 )
@@ -45,7 +45,7 @@ class TestStack(unittest.TestCase):
 
     @unittest.skip("TODO: implement the create-mode template builder")
     def test_build_heat_template_create_mode(self):
-        template, parameters = heat_template.build_heat_template(
+        template, parameters = stack_template.StackTemplate().build_heat_template(
             [
                 {
                     "name": "vm1",
@@ -58,7 +58,7 @@ class TestStack(unittest.TestCase):
             ],
             "os-migrate-test",
         )
-        self.assertEqual("wallaby", template["heat_template_version"])
+        self.assertEqual("2015-04-30", template["heat_template_version"])
         self.assertIn("vm1_instance", template["resources"])
         self.assertIn("vm1_port", template["resources"])
         self.assertEqual("uuid-boot", parameters["vm1_boot_volume_id"])
