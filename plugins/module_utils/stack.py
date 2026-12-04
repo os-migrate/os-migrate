@@ -14,6 +14,7 @@ from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
     const,
     osm_resource,
     exc,
+    stack_template,
 )
 
 # NOTE: address `An export path must fetch the template separately` below in doc strings for class.
@@ -23,7 +24,7 @@ class Stack(osm_resource.Resource):
 
     The serialized ``params`` carry the whole create request: the HOT
     template dict and its parameter values. Build them with
-    ``heat_template.StackTemplate.build_heat_template()``.
+    ``StackTemplate.build_heat_template()``.
 
     Wrap mode is out of scope. It needs discovery of existing servers, ports,
     and volumes, and a different template shape.
@@ -69,10 +70,11 @@ class Stack(osm_resource.Resource):
 
     @staticmethod
     def _create_sdk_res(conn, sdk_params):
-        # NOTE: logic for calling build template before the create_stack here.
-        # heat_template.StackTemplate.build_heat_template()
+        template, parameters = stack_template.StackTemplate.build_heat_template(sdk_params["template"], sdk_params["parameters"])
+        sdk_params["template"] = template
+        sdk_params["parameters"] = parameters
         return conn.orchestration.create_stack(**sdk_params)
 
     @staticmethod
     def _update_sdk_res(conn, sdk_res, sdk_params):
-        return conn.orchestration.update_stack(sdk_res, **sdk_params).
+        return conn.orchestration.update_stack(sdk_res, **sdk_params)

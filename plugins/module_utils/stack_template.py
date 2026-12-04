@@ -2,90 +2,142 @@ from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
 
-from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
-    const,
-    osm_resource,
-    exc
-)
-
-import os
-from typing import List, Dict
-
-HAS_OPENSTACK = False
-OPENSTACK_SDK_STACK_TEMPLATE = None
 TEMPLATE_VERSION = "2015-04-30"
-TEMPLATE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-class StackTemplateController(osm_resource.Resource):
-    # NOTE: this controller class is used to create and update a stack template
-    # standard sdk resource classes are read-only and referenced by stack_id.
-    resource_type = const.RES_TYPE_STACK_TEMPLATE
-    sdk_class = OPENSTACK_SDK_STACK_TEMPLATE
-    info_from_sdk = None
-    params_from_sdk = None
-    params_from_refs = None
-    sdk_params_from_refs = None
-
+class StackTemplate(object):
     @staticmethod
-    def _find_sdk_res(conn, name_or_id):
+    def build_heat_template(server_data, block_device_mapping, stack_name):
         """
-        for HAS_OPENSTACK=True
-        resource uses stack client to manage StackTemplate instances
+        :param server_data: Serialized workload. The method reads
+            ``params.name``, ``params.flavor_ref.name``, the first port
+            ``network_ref.name``, and the first ``security_group_refs`` name.
+        :param block_device_mapping: Destination volumes. The entry with
+            ``boot_index`` 0 is the boot volume. Each other entry that has a
+            ``uuid`` is a data volume, in list order.
+        :param stack_name: Stack name included in the template description.
+        :returns: ``(template, parameters)``. ``template`` is a HOT dict.
+            ``parameters`` maps each template parameter name to its value.
+            Volume UUIDs are in ``parameters``. Resources use ``get_param``
+            and ``get_resource``.
         """
-        raise exc.Unsupported("HAS_OPENSTACK is False for StackTemplateController, use stack client instead.")
+        params = server_data.get("params")
+        name = params.get("name")
+        flavor = params.get("flavor_ref").get("name")
 
-    @staticmethod
-    def create_or_update(vms_data: List[Dict], stack_name: str) -> Dict:
-        """Build a create-mode HOT template and its parameter values.
+        network = None
+        ports = params.get("ports")
+        if ports:
+            port_params = ports[0].get("params")
+            if isinstance(port_params, dict):
+                network_ref = port_params.get("network_ref")
+                if isinstance(network_ref, dict):
+                    network = network_ref.get("name")
 
-        :param vms_data: List of workload dictionaries. Each entry needs
-            ``name``, ``boot_volume_id``, ``flavor``, ``network``, and
-            ``security_groups``. ``data_volume_ids`` is optional.
-        :param stack_name: Stack name used in the template description.
-        :returns: ``(template, parameters)``. ``template`` is a HOT dict with
-            ``heat_template_version``, ``description``, ``parameters``,
-            ``resources``, and ``outputs``. ``parameters`` maps each template
-            parameter name to its value.
-        """
-        # TODO: port the create-mode logic from vmware-migration-kit
-        # generate_heat_template.go:
-        #   - one external OS::Cinder::Volume per boot and data volume
-        #   - one Heat-managed OS::Neutron::Port and OS::Nova::Server per VM
-        #   - block_device_mapping_v2 for boot and data volumes
-        #   - outputs for each instance ID and port ID
-        # Return the dict. Do not write YAML here. The caller serializes it.
+        security_group_name = None
+        security_group_refs = params.get("security_group_refs")
+        if security_group_refs:
+            security_group_name = security_group_refs[0].get("name")
 
+        boot_uuid = None
+        data_uuids = []
+        if block_device_mapping:
+            for entry in block_device_mapping:
+                volume_uuid = entry.get("uuid")
+                if entry.get("boot_index") == 0 and boot_uuid is None:
+                    boot_uuid = volume_uuid
+                else:
+                    data_uuids.append(volume_uuid)
+        if boot_uuid is None:
+            raise ValueError("boot volume is missing")
 
-        # A list of vm data and stack name are required 
-        # The function should return a dictionary which we'll use to map to template parameters
-        # what are the eexisting template parameters in a heat file to date? 
-        # follow-up notes: 
-            # why does the caller serialize it instead of using yaml modules, can we improve this design? 
-            # ouputs for instance/port id? Whats the format? 
+        safe = name.replace("-", "_").replace(".", "_")
+        boot_param = "{0}_boot_volume_id".format(safe)
+        boot_resource = "{0}_boot_volume".format(safe)
+        port_resource = "{0}_port".format(safe)
+        instance_resource = "{0}_instance".format(safe)
 
-        if vms_data or stack_name is None: 
-            return
-        
-        template = dict()
-        template['heat_template_version'] = TEMPLATE_VERSION
-        template['resources'] = []
-        template['description'] = "os-migrate generated heat template"
+        parameters = {boot_param: boot_uuid}
+        parameter_schema = {
+            boot_param: {
+                "type": "string",
+                "description": "Boot volume ID for {0}".format(name),
+            },
+        }
+        resources = {
+            boot_resource: {
+                "type": "OS::Cinder::Volume",
+                "external_id": {"get_param": boot_param},
+            },
+        }
+        block_devices = [
+            {
+                "volume_id": {"get_resource": boot_resource},
+                "boot_index": 0,
+                "delete_on_termination": False,
+            },
+        ]
+        for index, volume_uuid in enumerate(data_uuids):
+            data_param = "{0}_data_volume_{1}_id".format(safe, index)
+            data_resource = "{0}_data_volume_{1}".format(safe, index)
+            parameters[data_param] = volume_uuid
+            parameter_schema[data_param] = {
+                "type": "string",
+                "description": "Data volume {0} ID for {1}".format(index, name),
+            }
+            resources[data_resource] = {
+                "type": "OS::Cinder::Volume",
+                "external_id": {"get_param": data_param},
+            }
+            block_devices.append(
+                {
+                    "volume_id": {"get_resource": data_resource},
+                    "boot_index": index + 1,
+                    "delete_on_termination": False,
+                }
+            )
 
-        for vm in vms_data:
-            if vm is None:
-                return
-            # TODO: validate vm data matches the vm data struct in vmware for os-migrate
-            template["resources"].append({
-                "name": vm["name"],
-                "boot_volume_id": vm["boot_volume_id"],
-                "flavor": vm["flavor"],
-                "network": vm["network"],
-                "instance_id": vm["instance_id"],
-                "security_groups": vm["security_groups"],
-                "data_volume_ids": vm["data_volume_ids"],
-                "port_ids": vm["port_ids"],
-            })
-        
-        print(f"Stack template generated at {TEMPLATE_DIR}")
-        return template
+        parameter_schema["security_group_id"] = {
+            "type": "string",
+            "description": "Security group ID for instances",
+        }
+        if security_group_name is not None:
+            parameters["security_group_id"] = security_group_name
+
+        resources[port_resource] = {
+            "type": "OS::Neutron::Port",
+            "properties": {
+                "network": network,
+                "security_groups": [{"get_param": "security_group_id"}],
+            },
+        }
+        resources[instance_resource] = {
+            "type": "OS::Nova::Server",
+            "properties": {
+                "name": name,
+                "flavor": flavor,
+                "block_device_mapping_v2": block_devices,
+                "networks": [{"port": {"get_resource": port_resource}}],
+            },
+        }
+
+        template = {
+            "heat_template_version": TEMPLATE_VERSION,
+            "description": (
+                "Migrated workloads managed by os-migrate "
+                "(Stack - {0})"
+            ).format(stack_name),
+            "parameters": parameter_schema,
+            "resources": resources,
+            "outputs": {
+                "{0}_instance_id".format(safe): {
+                    "description": "Instance ID for {0}".format(name),
+                    "value": {"get_resource": instance_resource},
+                },
+                "{0}_port_id".format(safe): {
+                    "description": "Port ID for {0}".format(name),
+                    "value": {"get_resource": port_resource},
+                },
+            },
+        }
+        return template, parameters
