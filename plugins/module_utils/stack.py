@@ -13,15 +13,17 @@ except ImportError:
 from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
     const,
     osm_resource,
+    exc,
 )
 
-
+# NOTE: address `An export path must fetch the template separately` below in doc strings for class.
 class Stack(osm_resource.Resource):
-    """Create-mode Heat stack.
+    """
+    /harness-ctl scaffold: Create-mode Heat stack.
 
     The serialized ``params`` carry the whole create request: the HOT
     template dict and its parameter values. Build them with
-    ``heat_template.build_heat_template()``.
+    ``heat_template.StackTemplate.build_heat_template()``.
 
     Wrap mode is out of scope. It needs discovery of existing servers, ports,
     and volumes, and a different template shape.
@@ -54,20 +56,23 @@ class Stack(osm_resource.Resource):
 
     @staticmethod
     def _find_sdk_res(conn, name_or_id, filters=None):
-        # Heat looks stacks up by name or ID. The base create_or_update()
-        # passes `filters`, but the SDK find call has no filter argument.
-        # TODO: decide whether filters should be applied after the lookup.
-        return conn.orchestration.find_stack(name_or_id, ignore_missing=True)
+        if filters:
+            raise exc.Unsupported("filters are not supported stack resources yet.")
+
+        if name_or_id is None or not isinstance(name_or_id, str):
+            raise exc.UnexpectedValue("name_or_id", "str", type(name_or_id))
+
+        try:
+            return conn.orchestration.find_stack(name_or_id, ignore_missing=True)
+        except Exception as e:
+            raise exc.NotFoundException(f"Failed to find stack: {e}")
 
     @staticmethod
     def _create_sdk_res(conn, sdk_params):
-        # TODO: call conn.orchestration.create_stack(**sdk_params).
-        # `sdk_params` already carries name, template, parameters,
-        # timeout_mins, description, and is_rollback_disabled.
-        raise NotImplementedError("Stack._create_sdk_res is not implemented yet.")
+        # NOTE: logic for calling build template before the create_stack here.
+        # heat_template.StackTemplate.build_heat_template()
+        return conn.orchestration.create_stack(**sdk_params)
 
     @staticmethod
     def _update_sdk_res(conn, sdk_res, sdk_params):
-        # TODO: call conn.orchestration.update_stack(sdk_res, **sdk_params).
-        # A real update must resend the template and the parameter values.
-        raise NotImplementedError("Stack._update_sdk_res is not implemented yet.")
+        return conn.orchestration.update_stack(sdk_res, **sdk_params).
