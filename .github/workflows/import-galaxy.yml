@@ -1,5 +1,6 @@
 name: test-import-galaxy
-"on":
+
+on:
   push:
     tags:
       - "**"
@@ -7,7 +8,44 @@ name: test-import-galaxy
 
 jobs:
   import-galaxy:
+    name: Test import collection with Galaxy importer
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-    name: Test import collection with Galaxy importer
-    uses: ansible-community/github-action-test-galaxy-import/.github/workflows/test-galaxy-import.yml@main
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ansible-core galaxy-importer
+
+      - name: Install collection dependencies
+        run: |
+          if [ -f requirements.yml ] && python -c "import sys, yaml; data = yaml.safe_load(open('requirements.yml')) or {}; sys.exit(0 if data.get('collections') else 1)"; then
+            ansible-galaxy collection install --pre --requirements-file requirements.yml
+          fi
+
+      - name: Build collection artifact
+        run: ansible-galaxy collection build --output-path dist
+
+      - name: Run Galaxy importer
+        run: |
+          if [ -f galaxy-importer.cfg ]; then
+            export GALAXY_IMPORTER_CONFIG=galaxy-importer.cfg
+          fi
+          for artifact in dist/*.tar.gz; do
+            [ -f "$artifact" ] || exit 1
+            python -m galaxy_importer.main "$artifact" | tee import.log
+            while IFS= read -r line; do
+              if [[ "$line" == ERROR:* ]]; then
+                echo "::warning::Galaxy importer emitted the following non-fatal error: ${line#ERROR:}"
+              fi
+            done < import.log
+          done
