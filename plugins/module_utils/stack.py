@@ -17,6 +17,7 @@ from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
     stack_template,
 )
 
+
 # NOTE: address `An export path must fetch the template separately` below in doc strings for class.
 class Stack(osm_resource.Resource):
     """
