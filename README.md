@@ -13,22 +13,19 @@ between OpenStack clouds.
 
 ## Description
 
-Parallel cloud migration is a way to
-modernize an OpenStack deployment. Instead of upgrading an OpenStack
-cluster in place, a second OpenStack cluster is deployed alongside,
-and tenant content is migrated from the original cluster to the new
-one. As hardware resources free up in the original cluster, they can
-be gradually added to the new cluster.
+Parallel cloud migration modernizes an OpenStack deployment.
+It does not upgrade the original cluster in place.
+Instead, it deploys a second OpenStack cluster next to the original.
+It migrates tenant content from the original cluster to the new cluster.
+As hardware resources free up in the original cluster, you can add them to the new cluster.
 
-OS Migrate provides a framework for exporting and importing resources
-between two clouds. It's a collection of Ansible playbooks that
-provide the basic functionality, but may not fit each use case out of
-the box. You can craft custom playbooks using the OS Migrate
-collection pieces (roles and modules) as building blocks.
+OS Migrate provides a framework for exporting and importing resources between two clouds.
+It is a collection of Ansible playbooks that cover basic functionality.
+The collection does not guarantee a fit for every use case out of the box.
+You can craft custom playbooks with the OS Migrate collection pieces (roles and modules) as building blocks.
 
-OS Migrate strictly uses the official OpenStack API and does not
-utilize direct database access or other methods to export or import
-data. The Ansible playbooks contained in OS Migrate are idempotent. If
+OS Migrate uses only the official OpenStack API.
+OS Migrate does not use direct database access or other methods to export or import data. The Ansible playbooks contained in OS Migrate are idempotent. If
 a command fails, you can retry with the same command.
 
 
@@ -106,7 +103,9 @@ After installation, ensure you have:
 
 ## Overview
 
-With OS Migrate you can test a migration from one existing openstack deployment to another existing openstack deployment. You can also test with a single existing openstack deployment migrating from one project to another. These docs cover the testing of a single existing openstack deployment migrating from one project to another scenario.
+With OS Migrate, you can test a migration from one existing OpenStack deployment to another.
+You can also migrate one project to another in a single deployment.
+These docs cover the migration of one project to another within a single deployment.
 
 The concepts and prerequisites are the same for other deployments.
 
@@ -126,7 +125,9 @@ The concepts and prerequisites are the same for other deployments.
 
 ## Workflow
 
-Below are the steps required to satisfy the above requirements and run a migration end-to-end in a test environment, migrating resources from one project to another.
+You need these steps to meet the requirements above.
+You need these steps to run an end-to-end migration in a test environment.
+The migration moves resources from one project to another.
 
 
 ### Create source environment and destination environment projects and users
@@ -185,7 +186,9 @@ openstack flavor create --public \
 
 
 ### Create public network
-If your OpenStack environment doesn't have a public network created yet, you'll need to create one. The parameters below should work if you're deploying your OpenStack environment with Infrared Virsh plugin. If you deployed using something else, you may need to adjust the parameters.
+If your OpenStack environment does not have a public network yet, create one.
+The parameters below work in most cases if you deploy your OpenStack environment with the Infrared Virsh plugin.
+If you deployed with another method, adjust the parameters.
 
 ```yaml
 openstack network create \
@@ -254,26 +257,31 @@ OS_MIGRATE_E2E_TEST_ARGS='-e @/root/os_migrate/local/custom-config.yaml' ./toolb
 
 
 ## Contributing
-As an open source project, OS Migrate welcomes contributions from the community at large. The following guide provides information on how to add a new role to the project and where additional testing or documentation artifacts should be added. This isn't an exhaustive reference and is a living document subject to change as needed when the project formalizes any practice or pattern. See the
-[OS Migrate developer documentation](https://os-migrate.github.io/os-migrate/devel/README.html).
+As an open source project, OS Migrate welcomes contributions from the community at large.
+The following guide provides information on how to add a new role to the project and where to add additional testing or documentation artifacts.
+This guide is not an exhaustive reference.
+It is a living document subject to change as needed when the project formalizes any practice or pattern.
+See the [OS Migrate developer documentation](https://os-migrate.github.io/os-migrate/devel/README.html).
 
 
 ## Support
 
-This collection is maintained by the Red Hat OpenStack Migration team.
-
-By ensuring correct connectivity, installation, user ACLs, and host setup, most migration issues can be avoided.
+The Red Hat OpenStack Migration team maintains this collection.
 
 ### Customer Support
 
-As Red Hat Ansible Certified Content, this collection is entitled to support through the Ansible Automation Platform (AAP) using the **Create issue** button on the top right corner of the [Automation Hub](https://console.redhat.com/ansible/automation-hub/).
+This collection is Red Hat Ansible Certified Content.
+That status entitles this collection to support through the Ansible Automation Platform (AAP).
+Use the **Create issue** button at the top right corner of the [Automation Hub](https://console.redhat.com/ansible/automation-hub/).
 
 ### Community Support
 
-If a support case cannot be opened with Red Hat and the collection has been obtained either from Galaxy or GitHub, community help is available through:
+Use the list below when both of these conditions are true.
+You cannot open a support case with Red Hat.
+Galaxy or GitHub is the source of your collection.
 
 - **GitHub Issues**: Open a bug report or feature request at [https://github.com/os-migrate/os-migrate/issues](https://github.com/os-migrate/os-migrate/issues)
-- **Ansible Forum**: Get community assistance at [https://forum.ansible.com/](https://forum.ansible.com/)
+- **Ansible Forum**: Request community help at [https://forum.ansible.com/](https://forum.ansible.com/)
 
 
 ## Release Notes and Roadmap
