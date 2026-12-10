@@ -143,5 +143,56 @@ class TestTransferExportsRouting(unittest.TestCase):
         t._stop_forwarding_process.assert_called_once()
 
 
+class TestBuildBlockDeviceMapping(unittest.TestCase):
+
+    VOLUME_MAP = {
+        "/dev/vdb": {"dest_id": "uuid-vdb"},
+        "/dev/vda": {"dest_id": "uuid-vda"},
+        "/dev/vdc": {"dest_id": "uuid-vdc"},
+    }
+
+    def test_boot_volume_deleted_on_termination_by_default(self):
+        bdm = tv.build_block_device_mapping(self.VOLUME_MAP)
+
+        # sorted by device path, boot volume first
+        self.assertEqual([entry["device_name"] for entry in bdm], ["vda", "vdb", "vdc"])
+        self.assertEqual(
+            [entry["delete_on_termination"] for entry in bdm], [True, False, False]
+        )
+        self.assertEqual([entry["boot_index"] for entry in bdm], [0, -1, -1])
+
+    def test_boot_volume_preserved_on_termination(self):
+        bdm = tv.build_block_device_mapping(
+            self.VOLUME_MAP, boot_volume_delete_on_termination=False
+        )
+
+        self.assertEqual(
+            [entry["delete_on_termination"] for entry in bdm], [False, False, False]
+        )
+        # only the flag changes, the rest of the boot entry is untouched
+        self.assertEqual(
+            bdm[0],
+            {
+                "boot_index": 0,
+                "delete_on_termination": False,
+                "destination_type": "volume",
+                "device_name": "vda",
+                "source_type": "volume",
+                "uuid": "uuid-vda",
+            },
+        )
+
+    def test_data_volumes_unaffected_by_the_flag(self):
+        # the param must not leak onto data volumes, they are never
+        # created by the migration as throwaway disks
+        bdm = tv.build_block_device_mapping(
+            {"/dev/vdb": {"dest_id": "uuid-vdb"}},
+            boot_volume_delete_on_termination=True,
+        )
+
+        self.assertEqual(len(bdm), 1)
+        self.assertFalse(bdm[0]["delete_on_termination"])
+
+
 if __name__ == "__main__":
     unittest.main()

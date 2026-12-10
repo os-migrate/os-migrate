@@ -439,6 +439,44 @@ class OpenStackDestinationVolume(OpenstackVolumeTransfer):
                 self._release_ports()
 
 
+def build_block_device_mapping(volume_map, boot_volume_delete_on_termination=True):
+    """Build a block_device_mapping_v2 structure from a destination `volume_map`.
+
+    The volume copied from `/dev/vda` is the boot volume, every other
+    volume is attached as a data volume. Data volumes are always
+    preserved when the server is destroyed, the boot volume follows
+    the workload's `boot_volume_delete_on_termination` migration param.
+
+    Returns: list of dicts for OpenStack's create_server()
+    """
+    block_device_mapping = []
+    for path in sorted(volume_map.keys()):
+        name = path.split("/")[-1]
+        uuid = volume_map[path]["dest_id"]
+
+        if path == "/dev/vda":
+            entry = {
+                "boot_index": 0,
+                "delete_on_termination": boot_volume_delete_on_termination,
+                "destination_type": "volume",
+                "device_name": name,
+                "source_type": "volume",
+                "uuid": uuid,
+            }
+        else:
+            entry = {
+                "boot_index": -1,
+                "delete_on_termination": False,
+                "destination_type": "volume",
+                "device_name": name,
+                "source_type": "volume",
+                "uuid": uuid,
+            }
+        block_device_mapping.append(entry)
+
+    return block_device_mapping
+
+
 def run_module():
     argument_spec = os_auth.openstack_full_argument_spec(
         data=dict(type="dict", required=True),
@@ -522,33 +560,13 @@ def run_module():
     )
     destination_host.transfer_exports()
 
-    block_device_mapping = []
-    for path in sorted(destination_host.volume_map.keys()):
-        name = path.split("/")[-1]
-        uuid = destination_host.volume_map[path]["dest_id"]
-
-        if path == "/dev/vda":
-            entry = {
-                "boot_index": 0,
-                "delete_on_termination": True,
-                "destination_type": "volume",
-                "device_name": name,
-                "source_type": "volume",
-                "uuid": uuid,
-            }
-        else:
-            entry = {
-                "boot_index": -1,
-                "delete_on_termination": False,
-                "destination_type": "volume",
-                "device_name": name,
-                "source_type": "volume",
-                "uuid": uuid,
-            }
-        block_device_mapping.append(entry)
-
     result["volume_map"] = destination_host.volume_map
-    result["block_device_mapping"] = block_device_mapping
+    result["block_device_mapping"] = build_block_device_mapping(
+        destination_host.volume_map,
+        boot_volume_delete_on_termination=migration_params.get(
+            "boot_volume_delete_on_termination", True
+        ),
+    )
 
     module.exit_json(**result)
 
