@@ -292,6 +292,30 @@ class TestServer(unittest.TestCase):
         )
         self.assertEqual(sdk_params["image_id"], "uuid-test-image")
 
+    def test_boot_volume_delete_on_termination_default(self):
+        srv = Server.from_sdk(None, sdk_server())
+
+        # default preserves the pre-existing behaviour of the copy path
+        self.assertTrue(srv.migration_params()["boot_volume_delete_on_termination"])
+
+    def test_boot_volume_delete_on_termination_update(self):
+        srv = Server.from_sdk(None, sdk_server())
+        srv.update_migration_params({"boot_volume_delete_on_termination": False})
+
+        self.assertFalse(srv.migration_params()["boot_volume_delete_on_termination"])
+
+    def test_boot_volume_delete_on_termination_not_boolean(self):
+        srv = Server.from_sdk(None, sdk_server())
+
+        with self.assertRaises(exc.UnexpectedValue):
+            srv.update_migration_params({"boot_volume_delete_on_termination": "false"})
+
+    def test_boot_volume_delete_on_termination_none_keeps_default(self):
+        srv = Server.from_sdk(None, sdk_server())
+        srv.update_migration_params({"boot_volume_delete_on_termination": None})
+
+        self.assertTrue(srv.migration_params()["boot_volume_delete_on_termination"])
+
     def test_block_device_mapping_boot_disk_nocopy_data_copy_false_inconsistent_state(
         self,
     ):
