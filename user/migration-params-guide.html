@@ -154,6 +154,33 @@ section of the workload’s <code class="docutils literal notranslate"><span cla
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">additional_volumes</span></code> any additonal volumes to be configured for
 workload migrations with storage mode (data_copy) set to false.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">boot_volume_delete_on_termination</span></code> controls whether the boot
+volume of the destination server is deleted together with the
+server:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">true</span></code> (default): Deleting the destination server also deletes
+the boot volume which the migration copied into the destination
+cloud. This matches how Nova normally treats a boot volume it
+created itself.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">false</span></code>: The boot volume outlives the destination server. Use
+this when you want a failed or re-run migration to leave the
+copied data behind, so that the server can be recreated from the
+same volume without copying it again.</p></li>
+</ul>
+<p>This only applies when the boot disk is copied, i.e. with
+<code class="docutils literal notranslate"><span class="pre">data_copy:</span> <span class="pre">true</span></code>. Data volumes are never deleted on termination,
+and a pre-existing boot volume attached through <code class="docutils literal notranslate"><span class="pre">boot_volume</span></code>
+(with <code class="docutils literal notranslate"><span class="pre">data_copy:</span> <span class="pre">false</span></code>) is always preserved.</p>
+<p>The setting is applied when the destination server is created. To
+change it on a server which has already been migrated, use the
+destination cloud directly:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">openstack</span> <span class="o">--</span><span class="n">os</span><span class="o">-</span><span class="n">compute</span><span class="o">-</span><span class="n">api</span><span class="o">-</span><span class="n">version</span> <span class="mf">2.85</span> <span class="n">server</span> <span class="n">volume</span> <span class="nb">set</span> \
+    <span class="o">--</span><span class="n">preserve</span><span class="o">-</span><span class="n">on</span><span class="o">-</span><span class="n">termination</span> <span class="o">&lt;</span><span class="n">server</span><span class="o">&gt;</span> <span class="o">&lt;</span><span class="n">volume</span><span class="o">&gt;</span>
+</pre></div>
+</div>
+<p>(This requires a destination cloud of Ussuri or newer, which is
+where Nova gained the ability to update the attachment.)</p>
+</li>
 <li><p><code class="docutils literal notranslate"><span class="pre">floating_ip_mode</span></code> controls whether and how floating IPs should be
 created for workloads:</p>
 <ul class="simple">

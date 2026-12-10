@@ -13,6 +13,7 @@ Changes
 
 Other
 ~~~~~
+- Export delete on termination as ansible variables. [mathieu bultel]
 - Plugin for stack_template and stack build_heat_template helper.
   [cloudguruab]
 - Move scaffold from heat_template.py to stack_template.py and use
