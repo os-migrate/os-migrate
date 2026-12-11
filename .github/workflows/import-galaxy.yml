@@ -37,6 +37,8 @@ jobs:
 
       - name: Run Galaxy importer
         run: |
+          # The importer's exit code must survive the pipe into tee.
+          set -o pipefail
           if [ -f galaxy-importer.cfg ]; then
             export GALAXY_IMPORTER_CONFIG=galaxy-importer.cfg
           fi
