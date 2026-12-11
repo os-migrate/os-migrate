@@ -163,19 +163,20 @@ ANSIBLE_LINT_VENDORED_EXCLUDES := \
 # empty or stale directory would otherwise make the git commands below run
 # against the os-migrate repository itself.
 vendor-import: vendor-clean
-	@echo "--- Fetching openstack.cloud $(OS_CLOUD_VERSION) into $(UPSTREAM_REPO) ---"
-	@# "|| true": these probes fail when there is no checkout yet, which must not
-	@# abort the recipe under .SHELLFLAGS -e (GNU make >= 3.82, e.g. in CI).
-	@top="$$(git -C "$(UPSTREAM_REPO)" rev-parse --show-toplevel 2>/dev/null || true)"; \
-	here="$$(cd "$(UPSTREAM_REPO)" 2>/dev/null && pwd -P || true)"; \
-	if [ -z "$$top" ] || [ "$$top" != "$$here" ]; then \
-		rm -rf "$(UPSTREAM_REPO)" && mkdir -p "$(VENDOR_DIR)" && \
-		git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$(OS_CLOUD_VERSION)" "$(OS_CLOUD_REPO)" "$(UPSTREAM_REPO)" || exit 1; \
-	else \
-		git -C "$(UPSTREAM_REPO)" fetch --quiet --depth 1 origin tag "$(OS_CLOUD_VERSION)" && \
-		git -C "$(UPSTREAM_REPO)" -c advice.detachedHead=false checkout --quiet "$(OS_CLOUD_VERSION)" || exit 1; \
-	fi; \
-	echo "openstack.cloud checked out at $$(git -C "$(UPSTREAM_REPO)" describe --tags)"
+	@echo "--- Initializing OpenStack upstream submodule at version $(OS_CLOUD_VERSION) ---"
+	@mkdir -p $(VENDOR_DIR)
+	@# Check for an actual git repo, not just the directory: an uninitialized
+	@# submodule leaves the path present-but-empty, which would make a plain
+	@# "[ ! -d ]" guard skip setup and then run git against the parent repo.
+	@if [ ! -e "$(UPSTREAM_REPO)/.git" ]; then \
+		if git config --file .gitmodules --get submodule.$(UPSTREAM_REPO).url >/dev/null 2>&1; then \
+			echo "Initializing registered submodule..."; \
+			git submodule update --init $(UPSTREAM_REPO); \
+		else \
+			echo "Adding submodule..."; \
+			git submodule add --force https://github.com/openstack/ansible-collections-openstack.git $(UPSTREAM_REPO); \
+		fi \
+	fi
 
 # Copy vendored modules and module_utils into the collection.
 # They are written as real files (not symlinks into _vendor/), so the built
@@ -226,6 +227,7 @@ vendor-clean:
 build: check-root clean-build install-deps
 	@echo "--- Building Ansible collection: $(COLLECTION_TARBALL) ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		pip install ansible-core && \
@@ -320,6 +322,7 @@ tests: test-ansible-lint test-ansible-sanity test-ansible-units
 test-ansible-lint: install-deps
 	@echo "--- Launching ansible-lint ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		ansible-lint $(ANSIBLE_LINT_VENDORED_EXCLUDES)'
@@ -328,6 +331,7 @@ test-ansible-lint: install-deps
 test-ansible-sanity: install-deps
 	@echo "--- Running Ansible sanity tests ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		ansible-test sanity --python $(PYTHON_VERSION) --requirements \
@@ -337,6 +341,7 @@ test-ansible-sanity: install-deps
 test-ansible-units: install-deps
 	@echo "--- Running Ansible unit tests ---"
 	@$(CONTAINER_ENGINE) exec -w $(CONTAINER_COLLECTION_ROOT) $(CONTAINER_NAME) bash -c '\
+		trap "make vendor-clean >/dev/null 2>&1 || true" EXIT; \
 		make vendor-links && \
 		source $(VENV_DIR)/bin/activate && \
 		ansible-test units --python $(PYTHON_VERSION) --local'

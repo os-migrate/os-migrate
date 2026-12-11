@@ -67,6 +67,35 @@ Workload migration parameters
 -  ``additional_volumes`` any additonal volumes to be configured for
    workload migrations with storage mode (data_copy) set to false.
 
+-  ``boot_volume_delete_on_termination`` controls whether the boot
+   volume of the destination server is deleted together with the
+   server:
+
+   -  ``true`` (default): Deleting the destination server also deletes
+      the boot volume which the migration copied into the destination
+      cloud. This matches how Nova normally treats a boot volume it
+      created itself.
+
+   -  ``false``: The boot volume outlives the destination server. Use
+      this when you want a failed or re-run migration to leave the
+      copied data behind, so that the server can be recreated from the
+      same volume without copying it again.
+
+   This only applies when the boot disk is copied, i.e. with
+   ``data_copy: true``. Data volumes are never deleted on termination,
+   and a pre-existing boot volume attached through ``boot_volume``
+   (with ``data_copy: false``) is always preserved.
+
+   The setting is applied when the destination server is created. To
+   change it on a server which has already been migrated, use the
+   destination cloud directly::
+
+      openstack --os-compute-api-version 2.85 server volume set \
+          --preserve-on-termination <server> <volume>
+
+   (This requires a destination cloud of Ussuri or newer, which is
+   where Nova gained the ability to update the attachment.)
+
 -  ``floating_ip_mode`` controls whether and how floating IPs should be
    created for workloads:
 

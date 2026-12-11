@@ -87,6 +87,11 @@ class Server(osm_resource.Resource):
         },
         "port_creation_mode": "nova",
         "data_copy": True,
+        # Whether the destination boot volume created by a data copy
+        # migration gets deleted together with the destination server.
+        # Only applies when the boot disk is copied, a pre-existing boot
+        # volume attached via `boot_volume` is always preserved.
+        "boot_volume_delete_on_termination": True,
         "boot_volume": {
             "uuid": None,
         },
@@ -171,6 +176,13 @@ class Server(osm_resource.Resource):
             value = params_dict["data_copy"]
             if not isinstance(value, bool):
                 raise exc.InvalidInputType("data_copy", "boolean")
+
+        # `None` is allowed, it means "keep the class default".
+        value = params_dict.get("boot_volume_delete_on_termination")
+        if value is not None and not isinstance(value, bool):
+            raise exc.UnexpectedValue(
+                "boot_volume_delete_on_termination", "boolean", value
+            )
 
         return super().update_migration_params(params_dict)
 
