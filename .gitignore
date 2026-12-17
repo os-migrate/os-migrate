@@ -1,5 +1,7 @@
 **/__pycache__
-
+.cursor/
+.lola/
+.opencode/
 docs/src/_build/*
 .venv
 local
