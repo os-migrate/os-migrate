@@ -4,6 +4,13 @@ Changelog
 
 (unreleased)
 ------------
+- Merge branch 'main' into OSPRH-39980-create-role. [cloudguruab]
+- Fix _create_sdk_res signature alignment and expand test_stack.py
+  tests. [cloudguruab]
+
+
+1.2.0 (2026-12-15)
+------------------
 
 Changes
 ~~~~~~~
