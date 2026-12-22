@@ -67,6 +67,11 @@ def sdk_server_port(**kwargs):
             {"ip_address": "192.168.0.200", "mac_address": None},
             {"ip_address": "192.168.0.200", "mac_address": "fa:16:3e:ab:cd:ef"},
         ]
+    if kwargs.get("port_security_disabled"):
+        # A port on a network with port security disabled carries no
+        # security groups at all.
+        sdk_params["is_port_security_enabled"] = False
+        sdk_params["security_group_ids"] = []
     return openstack.network.v2.port.Port(**sdk_params)
 
 
@@ -94,7 +99,18 @@ def server_port_refs(**kwargs):
             "project_name": "test-project",
             "domain_name": "Default",
         },
+        "security_group_ids": ["uuid-test-security-group"],
+        "security_group_refs": [
+            {
+                "name": "test-security-group",
+                "project_name": "test-project",
+                "domain_name": "Default",
+            },
+        ],
     }
+    if kwargs.get("no_security_groups"):
+        refs["security_group_ids"] = []
+        refs["security_group_refs"] = []
     if kwargs.get("too_many_ips"):
         refs["fixed_ips"].append(
             {
@@ -121,12 +137,18 @@ class ServerPort(server_port.ServerPort):
 
     def _refs_from_ser(self, conn):
         too_many_ips = len(self.params()["fixed_ips_refs"]) > 1
-        return server_port_refs(too_many_ips=too_many_ips)
+        return server_port_refs(
+            too_many_ips=too_many_ips,
+            no_security_groups=not self.params().get("security_group_refs"),
+        )
 
     @staticmethod
     def _refs_from_sdk(conn, sdk_res):
         too_many_ips = len(sdk_res["fixed_ips"]) > 1
-        return server_port_refs(too_many_ips=too_many_ips)
+        return server_port_refs(
+            too_many_ips=too_many_ips,
+            no_security_groups=not sdk_res["security_group_ids"],
+        )
 
 
 class TestServerPort(unittest.TestCase):
@@ -151,7 +173,55 @@ class TestServerPort(unittest.TestCase):
         )
         self.assertEqual(params["network_ref"]["name"], "test-net")
         self.assertEqual(params["allowed_address_pairs"], [])
+        self.assertTrue(params["is_port_security_enabled"])
+        self.assertEqual(
+            params["security_group_refs"],
+            [
+                {
+                    "name": "test-security-group",
+                    "project_name": "test-project",
+                    "domain_name": "Default",
+                },
+            ],
+        )
         self.assertEqual(info["id"], "uuid-test-server-port")
+
+    def test_security_groups_in_sdk_params(self):
+        sp = ServerPort.from_sdk(None, sdk_server_port())
+        sdk_params = sp._to_sdk_params(sp._refs_from_ser(None))
+
+        # the SDK maps these onto the `security_groups` and
+        # `port_security_enabled` keys of the create_port request
+        self.assertEqual(sdk_params["security_group_ids"], ["uuid-test-security-group"])
+        self.assertTrue(sdk_params["is_port_security_enabled"])
+
+    def test_serialize_port_security_disabled(self):
+        sp = ServerPort.from_sdk(None, sdk_server_port(port_security_disabled=True))
+        params = sp.params()
+
+        self.assertFalse(params["is_port_security_enabled"])
+        self.assertEqual(params["security_group_refs"], [])
+
+    def test_empty_security_groups_still_sent_to_neutron(self):
+        # Neutron assigns the project's `default` group to a port created
+        # without an explicit list, so an empty list must NOT be dropped
+        # the way an empty allowed_address_pairs list is.
+        sp = ServerPort.from_sdk(None, sdk_server_port(port_security_disabled=True))
+        sdk_params = sp._to_sdk_params(sp._refs_from_ser(None))
+
+        self.assertIn("security_group_ids", sdk_params)
+        self.assertEqual(sdk_params["security_group_ids"], [])
+        self.assertFalse(sdk_params["is_port_security_enabled"])
+
+    def test_nova_sdk_params_port_security_disabled(self):
+        # Nova applies the server's security groups to every port and
+        # refuses the boot request when any network has port security
+        # off, so this combination must fail early with guidance.
+        sp = ServerPort.from_sdk(None, sdk_server_port(port_security_disabled=True))
+
+        with self.assertRaises(exc.InconsistentState) as caught:
+            sp.nova_sdk_params(None)
+        self.assertIn("port_creation_mode: neutron", str(caught.exception))
 
     def test_serialize_allowed_address_pairs(self):
         sp = ServerPort.from_sdk(None, sdk_server_port(allowed_address_pairs=True))

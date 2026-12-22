@@ -138,8 +138,40 @@ Workload migration parameters
 
    -  ``neutron``: OS Migrate creates each port in Neutron first and
       hands the resulting port IDs to Nova. This preserves the port's
-      MAC address, ``binding_vnic_type``, ``binding_profile`` and
-      allowed address pairs.
+      MAC address, ``binding_vnic_type``, ``binding_profile``, allowed
+      address pairs, per-port security groups and port security setting.
+
+Security groups and port security
+---------------------------------
+
+Where the security groups of a destination server are applied depends on
+``port_creation_mode``:
+
+-  ``nova`` (default): the security groups from the workload's
+   ``security_group_refs`` are passed to Nova, which applies that one
+   list to every port of the server.
+
+-  ``neutron``: each port is created with the security groups recorded in
+   its own ``security_group_refs``, and with the ``is_port_security_enabled``
+   setting it had in the source cloud. No server-level list is sent to
+   Nova at all.
+
+The per-port behaviour matters for servers which mix networks with and
+without port security. Nova applies its single security group list to
+every port, and refuses the whole boot request when any of the server's
+networks has ``port_security_enabled: false``, failing with *"Network
+requires port_security_enabled and subnet associated in order to apply
+security groups"*. A server with, say, two ports on port-security-enabled
+networks and a third on a network where it is disabled therefore cannot
+be migrated in ``nova`` mode; use ``port_creation_mode: neutron``, which
+puts the security groups on the two ports that accept them and creates
+the third with none. Attempting it in ``nova`` mode fails early with a
+message pointing at this setting, rather than failing later in Nova.
+
+Note that a port exported with an empty ``security_group_refs`` list is
+recreated with no security groups. This is deliberate: Neutron assigns
+the project's ``default`` group to any port created without an explicit
+list, which would silently add a group the source port did not have.
 
 Allowed address pairs
 ---------------------
