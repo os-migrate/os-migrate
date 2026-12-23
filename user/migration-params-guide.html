@@ -53,6 +53,7 @@
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Migration Parameters Guide</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#what-are-migration-parameters">What are migration parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#workload-migration-parameters">Workload migration parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#security-groups-and-port-security">Security groups and port security</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#allowed-address-pairs">Allowed address pairs</a></li>
 </ul>
 </li>
@@ -217,11 +218,40 @@ way: the destination ports get freshly assigned MAC addresses,
 and a port can only have a single fixed IP address.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">neutron</span></code>: OS Migrate creates each port in Neutron first and
 hands the resulting port IDs to Nova. This preserves the port’s
-MAC address, <code class="docutils literal notranslate"><span class="pre">binding_vnic_type</span></code>, <code class="docutils literal notranslate"><span class="pre">binding_profile</span></code> and
-allowed address pairs.</p></li>
+MAC address, <code class="docutils literal notranslate"><span class="pre">binding_vnic_type</span></code>, <code class="docutils literal notranslate"><span class="pre">binding_profile</span></code>, allowed
+address pairs, per-port security groups and port security setting.</p></li>
 </ul>
 </li>
 </ul>
+</section>
+<section id="security-groups-and-port-security">
+<h2>Security groups and port security<a class="headerlink" href="#security-groups-and-port-security" title="Link to this heading"></a></h2>
+<p>Where the security groups of a destination server are applied depends on
+<code class="docutils literal notranslate"><span class="pre">port_creation_mode</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">nova</span></code> (default): the security groups from the workload’s
+<code class="docutils literal notranslate"><span class="pre">security_group_refs</span></code> are passed to Nova, which applies that one
+list to every port of the server.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">neutron</span></code>: each port is created with the security groups recorded in
+its own <code class="docutils literal notranslate"><span class="pre">security_group_refs</span></code>, and with the <code class="docutils literal notranslate"><span class="pre">is_port_security_enabled</span></code>
+setting it had in the source cloud. No server-level list is sent to
+Nova at all.</p></li>
+</ul>
+<p>The per-port behaviour matters for servers which mix networks with and
+without port security. Nova applies its single security group list to
+every port, and refuses the whole boot request when any of the server’s
+networks has <code class="docutils literal notranslate"><span class="pre">port_security_enabled:</span> <span class="pre">false</span></code>, failing with <em>“Network
+requires port_security_enabled and subnet associated in order to apply
+security groups”</em>. A server with, say, two ports on port-security-enabled
+networks and a third on a network where it is disabled therefore cannot
+be migrated in <code class="docutils literal notranslate"><span class="pre">nova</span></code> mode; use <code class="docutils literal notranslate"><span class="pre">port_creation_mode:</span> <span class="pre">neutron</span></code>, which
+puts the security groups on the two ports that accept them and creates
+the third with none. Attempting it in <code class="docutils literal notranslate"><span class="pre">nova</span></code> mode fails early with a
+message pointing at this setting, rather than failing later in Nova.</p>
+<p>Note that a port exported with an empty <code class="docutils literal notranslate"><span class="pre">security_group_refs</span></code> list is
+recreated with no security groups. This is deliberate: Neutron assigns
+the project’s <code class="docutils literal notranslate"><span class="pre">default</span></code> group to any port created without an explicit
+list, which would silently add a group the source port did not have.</p>
 </section>
 <section id="allowed-address-pairs">
 <h2>Allowed address pairs<a class="headerlink" href="#allowed-address-pairs" title="Link to this heading"></a></h2>

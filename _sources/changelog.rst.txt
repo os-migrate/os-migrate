@@ -4,6 +4,36 @@ Changelog
 
 (unreleased)
 ------------
+- Apply security groups at the port level in neutron mode. [mathieu
+  bultel]
+
+  Security groups were only ever applied at the server level, which made
+  Nova apply one list to every port of the instance. Nova refuses the
+  whole boot request when any of the instance's networks has port
+  security disabled, so a server mixing port-security-enabled and
+  -disabled networks could not be migrated at all:
+
+    Network requires port_security_enabled and subnet associated in
+    order to apply security groups.
+
+  Creating the ports in Neutron was not enough on its own, because the
+  check in Nova's _create_ports_for_instance runs before the branch that
+  skips pre-created ports, and still sees the server-level list.
+
+  ServerPort now serializes its own security_group_refs and
+  is_port_security_enabled, and recreates both on the destination. With
+  port_creation_mode: neutron the server-level list is dropped entirely,
+  so each port gets the groups it had in the source cloud and a port on
+  a network without port security gets none.
+
+  An empty security group list is deliberately sent to Neutron rather
+  than omitted: Neutron assigns the project's default group to any port
+  created without an explicit list, which would silently add a group the
+  source port did not have.
+
+  In nova mode a port with port security disabled now fails early with a
+  message pointing at port_creation_mode, instead of failing later in
+  Nova with a message that does not say what to change.
 - Merge branch 'main' into OSPRH-39980-create-role. [cloudguruab]
 - Fix _create_sdk_res signature alignment and expand test_stack.py
   tests. [cloudguruab]
