@@ -292,6 +292,26 @@ class TestServer(unittest.TestCase):
         )
         self.assertEqual(sdk_params["image_id"], "uuid-test-image")
 
+    def test_security_groups_kept_for_nova_port_creation(self):
+        srv = Server.from_sdk(None, sdk_server())
+        sdk_params = srv.sdk_params(None)
+        srv.update_sdk_params_security_groups(sdk_params, "nova")
+
+        # Nova creates the ports, so it needs the server-level list
+        self.assertEqual(
+            sdk_params["security_groups"],
+            [{"name": "default"}, {"name": "testing123"}],
+        )
+
+    def test_security_groups_dropped_for_neutron_port_creation(self):
+        # Ports carry their own security groups; a server-level list makes
+        # Nova reject the boot when a network has port security disabled.
+        srv = Server.from_sdk(None, sdk_server())
+        sdk_params = srv.sdk_params(None)
+        srv.update_sdk_params_security_groups(sdk_params, "neutron")
+
+        self.assertNotIn("security_groups", sdk_params)
+
     def test_boot_volume_delete_on_termination_default(self):
         srv = Server.from_sdk(None, sdk_server())
 
