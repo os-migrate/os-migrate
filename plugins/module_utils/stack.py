@@ -21,7 +21,7 @@ from ansible_collections.os_migrate.os_migrate.plugins.module_utils import (
 # NOTE: address `An export path must fetch the template separately` below in doc strings for class.
 class Stack(osm_resource.Resource):
     """
-    /harness-ctl scaffold: Create-mode Heat stack.
+    Create-mode Heat stack.
 
     The serialized ``params`` carry the whole create request: the HOT
     template dict and its parameter values. Build them with
@@ -71,10 +71,18 @@ class Stack(osm_resource.Resource):
 
     @staticmethod
     def _create_sdk_res(conn, sdk_params):
-        template, parameters = stack_template.StackTemplate.build_heat_template(sdk_params["template"], sdk_params["parameters"])
-        sdk_params["template"] = template
-        sdk_params["parameters"] = parameters
-        return conn.orchestration.create_stack(**sdk_params)
+        create_params = dict(sdk_params)
+        if "server_data" in create_params and "block_device_mapping" in create_params:
+            server_data = create_params.pop("server_data")
+            block_device_mapping = create_params.pop("block_device_mapping")
+            template, parameters = stack_template.StackTemplate.build_heat_template(
+                server_data,
+                block_device_mapping,
+                create_params["name"],
+            )
+            create_params["template"] = template
+            create_params["parameters"] = parameters
+        return conn.orchestration.create_stack(**create_params)
 
     @staticmethod
     def _update_sdk_res(conn, sdk_res, sdk_params):

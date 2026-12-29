@@ -126,6 +126,8 @@ class Server(osm_resource.Resource):
         sdk_params = self.sdk_params(conn)
         port_creation_mode = self.migration_params()["port_creation_mode"]
 
+        self.update_sdk_params_security_groups(sdk_params, port_creation_mode)
+
         # Simple port creation via Nova. Subsequently we may add
         # support for advanced port creation via Neutron.
         self.update_sdk_params_networks_simple(conn, sdk_params, port_creation_mode)
@@ -296,6 +298,19 @@ class Server(osm_resource.Resource):
                 )
         elif "image_id" in sdk_params:
             del sdk_params["image_id"]
+
+    def update_sdk_params_security_groups(self, sdk_params, port_creation_mode):
+        """Drop the server-level security groups when Neutron creates the ports.
+
+        Each port is created with its own security groups, so the
+        server-level list is redundant. Worse, Nova applies it to every
+        port of the instance, and refuses the whole boot request when any
+        of the instance's networks has port security disabled (see
+        nova.exception.SecurityGroupCannotBeApplied). Leaving the list out
+        is what allows a server to have both kinds of network at once.
+        """
+        if port_creation_mode == "neutron":
+            sdk_params.pop("security_groups", None)
 
     def update_sdk_params_networks_simple(self, conn, sdk_params, port_creation_mode):
         sdk_params["networks"] = []
