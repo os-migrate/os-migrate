@@ -98,10 +98,12 @@ class ServerPort(osm_resource.Resource):
     params_from_refs = [
         "fixed_ips_refs",
         "network_ref",
+        "security_group_refs",
     ]
     params_from_sdk = [
         "binding_profile",
         "binding_vnic_type",
+        "is_port_security_enabled",
         "mac_address",
     ]
     # `allowed_address_pairs` is deliberately kept out of
@@ -113,8 +115,13 @@ class ServerPort(osm_resource.Resource):
     sdk_params_from_refs = [
         "fixed_ips",
         "network_id",
+        "security_group_ids",
     ]
     # An empty list of pairs is equivalent to not asking for any.
+    # NOTE: `security_group_ids` must NOT be skipped when empty. Neutron
+    # assigns the project's `default` group to a port created without an
+    # explicit list, so an empty list has to be sent to get a port with
+    # no security groups at all.
     skip_falsey_sdk_params = ["allowed_address_pairs"]
 
     @classmethod
@@ -128,6 +135,11 @@ class ServerPort(osm_resource.Resource):
         obj.params()["allowed_address_pairs"] = _serialized_allowed_address_pairs(
             sdk_resource["allowed_address_pairs"]
         )
+        # Neutron doesn't guarantee a stable order of the security
+        # groups of a port, sort for stable serialization.
+        obj._sort_param(
+            "security_group_refs", by_keys=["name", "project_name", "domain_name"]
+        )
         return obj
 
     def create_or_update(self, conn, filters=None):
@@ -140,6 +152,16 @@ class ServerPort(osm_resource.Resource):
 
     def nova_sdk_params(self, conn):
         refs = self._refs_from_ser(conn)
+
+        if self.params().get("is_port_security_enabled") is False:
+            message = (
+                "Port creation via Nova applies the server's security groups to "
+                f"every port, but the port on network '{refs['network_ref'].get('name', '')}' "
+                "has port security disabled, which Nova refuses to combine with "
+                "security groups. Use 'port_creation_mode: neutron' in the workload "
+                "migration params."
+            )
+            raise exc.InconsistentState(message)
 
         if self.params().get("allowed_address_pairs"):
             message = (
@@ -179,6 +201,12 @@ class ServerPort(osm_resource.Resource):
         refs["network_id"] = sdk_res["network_id"]
         refs["network_ref"] = reference.network_ref(conn, sdk_res["network_id"])
 
+        refs["security_group_ids"] = list(sdk_res["security_group_ids"] or [])
+        refs["security_group_refs"] = [
+            reference.security_group_ref(conn, sec_group_id)
+            for sec_group_id in refs["security_group_ids"]
+        ]
+
         return refs
 
     def _refs_from_ser(self, conn):
@@ -196,5 +224,11 @@ class ServerPort(osm_resource.Resource):
             )
         refs["network_ref"] = params["network_ref"]
         refs["network_id"] = reference.network_id(conn, params["network_ref"])
+
+        refs["security_group_refs"] = params["security_group_refs"]
+        refs["security_group_ids"] = [
+            reference.security_group_id(conn, sec_group_ref)
+            for sec_group_ref in params["security_group_refs"]
+        ]
 
         return refs
