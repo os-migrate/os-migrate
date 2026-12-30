@@ -129,6 +129,15 @@ You need these steps to meet the requirements above.
 You need these steps to run an end-to-end migration in a test environment.
 The migration moves resources from one project to another.
 
+A typical ordered network+compute migration:
+```bash
+# export step
+export_networks  → export_subnets → export_routers → export_security_groups
+export_security_group_rules → export_flavors → export_keypairs → export_workloads
+# import step
+import_networks  → import_subnets → import_routers → import_security_groups
+import_security_group_rules → import_flavors → import_keypairs → import_workloads
+```
 
 ### Create source environment and destination environment projects and users
 ```yaml
