@@ -23,7 +23,7 @@
 - name: Allow ssh in os_migrate conversion security group
   os_migrate.os_migrate.security_group_rule:
     security_group: "{{ os_migrate_conversion_secgroup_name }}"
-    remote_ip_prefix: 0.0.0.0/0
+    remote_ip_prefix: "{{ item }}"
     protocol: tcp
     port_range_min: 22
     port_range_max: 22
@@ -32,17 +32,19 @@
     ca_cert: "{{ os_migrate_conversion_ca_cert | default(omit) }}"
     client_cert: "{{ os_migrate_conversion_client_cert | default(omit) }}"
     client_key: "{{ os_migrate_conversion_client_key | default(omit) }}"
+  loop: "{{ os_migrate_conversion_secgroup_remote_ip_prefixes }}"
 
 - name: Allow icmp in os_migrate conversion security group
   os_migrate.os_migrate.security_group_rule:
     security_group: "{{ os_migrate_conversion_secgroup_name }}"
-    remote_ip_prefix: 0.0.0.0/0
+    remote_ip_prefix: "{{ item }}"
     protocol: icmp
     cloud: "{{ os_migrate_conversion_cloud }}"
     validate_certs: "{{ os_migrate_conversion_validate_certs | default(omit) }}"
     ca_cert: "{{ os_migrate_conversion_ca_cert | default(omit) }}"
     client_cert: "{{ os_migrate_conversion_client_cert | default(omit) }}"
     client_key: "{{ os_migrate_conversion_client_key | default(omit) }}"
+  loop: "{{ os_migrate_conversion_secgroup_remote_ip_prefixes }}"
 
 - name: Create os_migrate conversion keypair
   os_migrate.os_migrate.keypair:

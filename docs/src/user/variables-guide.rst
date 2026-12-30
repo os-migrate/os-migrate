@@ -177,6 +177,24 @@ customize names of other conversion host dependency resources::
     os_migrate_src_conversion_keypair_name
     os_migrate_dst_conversion_keypair_name
 
+Conversion host security group source addresses
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The conversion host security group opens SSH (22/tcp) and ICMP. The list of
+source CIDRs allowed to use those rules is controlled by::
+
+    os_migrate_src_conversion_secgroup_remote_ip_prefixes
+    os_migrate_dst_conversion_secgroup_remote_ip_prefixes
+
+Both default to `['0.0.0.0/0']`, because the conversion host must be
+reachable from the Ansible control node and from the peer cloud's conversion
+host, and neither address is known at the time the security group is created.
+Restrict them whenever you do know those addresses, for example::
+
+    os_migrate_src_conversion_secgroup_remote_ip_prefixes:
+      - 198.51.100.10/32    # Ansible control node
+      - 203.0.113.0/24      # destination cloud floating IP range
+
 Conversion host availablility zone management
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Availability zones are defined by attaching specific metadata
@@ -382,12 +400,17 @@ access are named as follows::
     os_migrate_conversion_host_ssh_user_password
 
 The variable `os_migrate_conversion_host_ssh_user_enable_password_access`
-is set by default to `false`, and the variable
-`os_migrate_conversion_host_ssh_user_password` is set by default to the
-following string `weak_password_disabled_by_default`.
+is set by default to `false`. The variable
+`os_migrate_conversion_host_ssh_user_password` has no default: when password
+access is enabled it must be provided explicitly and must be at least 12
+characters long, otherwise the play fails. Keep it in an Ansible Vault file
+rather than in plain inventory variables.
 
 The user enabled to access the conversion hosts with password-based authentication
 is the one defined in the `os_migrate_conversion_host_ssh_user` variable.
+Password authentication is enabled only for that user, via a `Match User`
+block appended to `/etc/ssh/sshd_config`; all other accounts, `root`
+included, remain key-only.
 
 Running custom bash scripts in the conversion hosts
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
