@@ -23,4 +23,8 @@ os_migrate_conversion_rhsm_manage: true
 os_migrate_conversion_link_keypair_private_path: "{{ os_migrate_data_dir }}/conversion/link-ssh.key"
 os_migrate_conversion_host_ssh_user: cloud-user
 os_migrate_conversion_host_ssh_user_enable_password_access: false
-os_migrate_conversion_host_ssh_user_password: weak_password_disabled_by_default
+# When os_migrate_conversion_host_ssh_user_enable_password_access is enabled,
+# os_migrate_conversion_host_ssh_user_password must be supplied by the user
+# (at least 12 characters, ideally from Ansible Vault). There is deliberately
+# no default value, so that enabling password access cannot silently fall back
+# to a well-known password.

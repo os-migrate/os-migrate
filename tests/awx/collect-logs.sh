@@ -21,14 +21,18 @@ done
 
 password="${CONTROLLER_PASSWORD:-$("$HERE/deploy-awx.sh" password 2>/dev/null)}"
 if [ -n "$password" ]; then
+  # Credentials go in through a config file on stdin so that they are never
+  # visible in the process list.
+  awx_curl() {
+    printf 'user = "admin:%s"\n' "$password" | curl -s -K - "$@"
+  }
   for endpoint in ping jobs project_updates; do
-    curl -s -u "admin:${password}" "${CONTROLLER_HOST}/api/v2/${endpoint}/?order_by=-id" \
+    awx_curl "${CONTROLLER_HOST}/api/v2/${endpoint}/?order_by=-id" \
       >"$OUT/awx-api-${endpoint}.json" 2>&1
   done
   # Output of the last project updates (a failed sync is a common culprit).
   for id in $(jq -r '.results[:3][]?.id' "$OUT/awx-api-project_updates.json" 2>/dev/null); do
-    curl -s -u "admin:${password}" \
-      "${CONTROLLER_HOST}/api/v2/project_updates/${id}/stdout/?format=txt" \
+    awx_curl "${CONTROLLER_HOST}/api/v2/project_updates/${id}/stdout/?format=txt" \
       >"$OUT/awx-project-update-${id}.txt" 2>&1
   done
 fi

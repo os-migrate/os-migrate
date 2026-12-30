@@ -27,6 +27,17 @@ os_migrate_conversion_router_ip: 192.168.10.1
 
 os_migrate_conversion_secgroup_name: os_migrate_conv
 
+# CIDRs allowed to reach the conversion host on SSH (22/tcp) and with ICMP.
+# The shipped default is permissive because the conversion host has to be
+# reachable from the Ansible control node and from the peer cloud's conversion
+# host, and neither address is known when the security group is created.
+# Narrow it down whenever you do know them, for example:
+#   os_migrate_conversion_secgroup_remote_ip_prefixes:
+#     - 198.51.100.10/32    # Ansible control node
+#     - 203.0.113.0/24      # peer cloud floating IP range
+os_migrate_conversion_secgroup_remote_ip_prefixes:
+  - 0.0.0.0/0
+
 os_migrate_conversion_keypair_generate: true
 os_migrate_conversion_keypair_name: os_migrate_conv
 os_migrate_conversion_keypair_private_path: "{{ os_migrate_data_dir }}/conversion/ssh.key"

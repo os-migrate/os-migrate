@@ -52,7 +52,10 @@ wait_ready() {
       echo "AWX is up: $(echo "$ping" | jq -c '{version, instances: [.instances[] | {node, capacity}]}')"
       # The admin password secret is created by the operator before the API is up,
       # but double check authentication works before declaring victory.
-      if curl -sf -u "admin:$(password)" "$AWX_URL/api/v2/me/" >/dev/null; then
+      # Credentials go in through a config file on stdin so that they are
+      # never visible in the process list.
+      if printf 'user = "admin:%s"\n' "$(password)" \
+          | curl -sf -K - "$AWX_URL/api/v2/me/" >/dev/null; then
         return 0
       fi
     fi
