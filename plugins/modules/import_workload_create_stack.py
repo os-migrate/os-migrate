@@ -86,15 +86,15 @@ from pathlib import Path
 import re
 import time
 
-import yaml
-
 try:
     import openstack
-
+    import yaml
+    HAS_YAML = True
     HAS_OPENSTACK = True
     OPENSTACK_SDK_EXCEPTION = openstack.exceptions.SDKException
 except ImportError:
     HAS_OPENSTACK = False
+    HAS_YAML = False
 
     class _MissingOpenStackSDKException(Exception):
         pass
@@ -274,7 +274,7 @@ def run_module():
             template_path=module.params["template_path"],
             timeout=module.params["timeout"],
         )
-    except _HANDLED_ERRORS as err:
+    except exc.SDKException as err:
         module.fail_json(msg=str(err))
         return
     module.exit_json(**result)
