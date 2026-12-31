@@ -30,6 +30,7 @@ plugins/modules/import_volumes_export.py validate-modules:missing-gplv3-license
 plugins/modules/import_volumes_src_cleanup.py validate-modules:missing-gplv3-license
 plugins/modules/import_volumes_transfer.py validate-modules:missing-gplv3-license
 plugins/modules/import_workload_create_instance.py validate-modules:missing-gplv3-license
+plugins/modules/import_workload_create_stack.py validate-modules:missing-gplv3-license
 plugins/modules/import_workload_dst_check.py validate-modules:missing-gplv3-license
 plugins/modules/import_workload_dst_failure_cleanup.py validate-modules:missing-gplv3-license
 plugins/modules/import_workload_export_volumes.py validate-modules:missing-gplv3-license
